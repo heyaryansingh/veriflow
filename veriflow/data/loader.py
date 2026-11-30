@@ -66,9 +66,13 @@ def load_dataset(path: Union[str, Path]) -> pd.DataFrame:
                 return pd.DataFrame(data)
             elif isinstance(data, dict):
                 # Try to find a list of records
-                for key, value in data.items():
-                    if isinstance(value, list):
+                # Prefer a list of records (dicts) over e.g. a list of tags
+                lists = [v for v in data.values() if isinstance(v, list)]
+                for value in lists:
+                    if value and all(isinstance(r, dict) for r in value):
                         return pd.DataFrame(value)
+                if lists:
+                    return pd.DataFrame(lists[0])
                 # If no list found, convert dict to DataFrame
                 return pd.DataFrame([data])
             else:
