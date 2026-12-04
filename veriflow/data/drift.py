@@ -80,6 +80,12 @@ def compare_distributions(stats1: dict, stats2: dict, threshold: float = 0.1) ->
         std1 = stats1["std"]
         std2 = stats2["std"]
         
+        # All-null columns have NaN stats; NaN comparisons are always False, which hid the drift
+        if (mean1 != mean1) != (mean2 != mean2):
+            return {"changed": True, "delta": 1.0, "details": "Column became all-null or stopped being all-null"}
+        if mean1 != mean1:
+            return {"changed": False, "delta": 0.0, "details": "No significant drift detected"}
+
         # Avoid division by zero
         if mean1 == 0:
             mean_diff = abs(mean2) if mean2 != 0 else 0.0
@@ -223,7 +229,15 @@ def check_drift_vs_baseline(
     
     if columns:
         # Filter to requested columns
-        columns_to_check = [col for col in columns if col in common_columns]
+        missing = [col for col in columns if col not in common_columns]
+        if missing:
+            # A typo'd column name must not silently pass with 0 columns checked
+            return {
+                "passed": False,
+                "drifted_columns": [],
+                "summary": f"Requested column(s) not found in both datasets: {missing}"
+            }
+        columns_to_check = list(columns)
     else:
         columns_to_check = common_columns
     
